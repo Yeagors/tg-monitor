@@ -12,12 +12,23 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Страница тарифов: показывает текущий план и позволяет оплатить Premium
- * картой/СБП (шлюз по умолчанию) или через Telegram Stars.
+ * Страница тарифов: текущий план, переключатель месяц/год и оплата
+ * картой/СБП (шлюз по умолчанию) либо через Telegram Stars.
  */
 #[Layout('layouts.app')]
 final class Billing extends Component
 {
+    /** Период оплаты: monthly | annual. */
+    public string $period = 'monthly';
+
+    /**
+     * Переключает период оплаты
+     */
+    public function setPeriod(string $period): void
+    {
+        $this->period = $period === 'annual' ? 'annual' : 'monthly';
+    }
+
     /**
      * Запускает оплату тарифа выбранным способом и ведёт на страницу оплаты
      */
@@ -26,14 +37,14 @@ final class Billing extends Component
         $plan = Plan::where('is_active', true)->findOrFail($planId);
 
         if ($plan->isFree()) {
-            $this->addError('checkout', 'Free-тариф не требует оплаты.');
+            $this->addError('checkout', 'Бесплатный тариф не требует оплаты.');
 
             return null;
         }
 
         try {
             $request = app(SubscriptionService::class)
-                ->startCheckout(auth()->user(), $plan, $gateway);
+                ->startCheckout(auth()->user(), $plan, $gateway, $this->period);
         } catch (PaymentGatewayException $e) {
             $this->addError('checkout', $e->getMessage());
 
@@ -50,8 +61,10 @@ final class Billing extends Component
         return view('livewire.billing', [
             'currentPlan' => $user->currentPlan(),
             'subscription' => $user->activeSubscription(),
-            'plans' => Plan::where('is_active', true)->orderBy('price')->get(),
+            // Демо/Free не продаём отдельно — показываем только платные тарифы.
+            'plans' => Plan::where('is_active', true)->where('price', '>', 0)->orderBy('price')->get(),
             'defaultGateway' => (string) config('payments.default', 'fake'),
+            'annualDiscount' => (int) round(Plan::ANNUAL_DISCOUNT * 100),
         ]);
     }
 }

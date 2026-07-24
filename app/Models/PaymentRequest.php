@@ -16,6 +16,7 @@ class PaymentRequest extends Model
     protected $fillable = [
         'user_id',
         'plan_id',
+        'period',
         'amount',
         'status',
         'gateway',

@@ -22,20 +22,27 @@ final class SubscriptionService
 
     /**
      * Создаёт запрос на оплату тарифа выбранным шлюзом и инициализирует его
+     *
+     * @param  string  $period  monthly | annual
      */
-    public function startCheckout(User $user, Plan $plan, ?string $gatewayName = null): PaymentRequest
+    public function startCheckout(User $user, Plan $plan, ?string $gatewayName = null, string $period = 'monthly'): PaymentRequest
     {
+        $period = $period === 'annual' ? 'annual' : 'monthly';
+
         $gateway = $gatewayName !== null
             ? $this->gateways->make($gatewayName)
             : $this->gateways->default();
 
+        $periodLabel = $period === 'annual' ? 'год' : 'месяц';
+
         $request = PaymentRequest::create([
             'user_id' => $user->id,
             'plan_id' => $plan->id,
-            'amount' => $plan->price,
+            'period' => $period,
+            'amount' => $plan->priceFor($period),
             'status' => PaymentStatus::Pending,
             'gateway' => $gateway->name(),
-            'comment' => "Тариф «{$plan->name}»",
+            'comment' => "Тариф «{$plan->name}» ({$periodLabel})",
         ]);
 
         $gateway->init($request);
@@ -66,7 +73,7 @@ final class SubscriptionService
                 'payment_request_id' => $request->id,
                 'status' => SubscriptionStatus::Active,
                 'starts_at' => now(),
-                'ends_at' => now()->addDays($plan->period_days),
+                'ends_at' => now()->addDays($plan->daysFor($request->period ?? 'monthly')),
             ]);
 
             $request->status = PaymentStatus::Confirmed;

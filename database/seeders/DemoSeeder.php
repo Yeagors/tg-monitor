@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Enums\Niche;
+use App\Enums\SubscriptionStatus;
 use App\Models\Channel;
 use App\Models\Filter;
+use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -52,6 +55,19 @@ final class DemoSeeder extends Seeder
             $channelIds[] = $lex->id;
         }
         $filter->channels()->syncWithoutDetaching($channelIds);
+
+        // Активная подписка на real-time тариф — чтобы демо матчилось сразу
+        // (без неё пользователь на Free уходит в Batch).
+        $prime = Plan::where('slug', 'prime')->first();
+        if ($prime !== null && $user->activeSubscription() === null) {
+            Subscription::create([
+                'user_id' => $user->id,
+                'plan_id' => $prime->id,
+                'status' => SubscriptionStatus::Active,
+                'starts_at' => now(),
+                'ends_at' => now()->addYear(),
+            ]);
+        }
 
         $this->command?->info('Демо-данные готовы: '
             ."user={$user->id}, channel={$channel->id}, filter={$filter->id}");

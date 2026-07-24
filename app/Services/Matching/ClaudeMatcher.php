@@ -41,7 +41,25 @@ final class ClaudeMatcher
             );
         }
 
-        $response = $this->request()->post('/v1/messages', [
+        $response = $this->request()->post('/v1/messages', $this->buildParams($filter, $post));
+
+        if ($response->failed()) {
+            throw new MatcherException(
+                'Anthropic API вернул ошибку '.$response->status().': '.$response->body()
+            );
+        }
+
+        return $this->parse($response->json());
+    }
+
+    /**
+     * Собирает тело запроса messages.create (переиспользуется real-time и Batch путями)
+     *
+     * @return array<string, mixed>
+     */
+    public function buildParams(Filter $filter, Post $post): array
+    {
+        return [
             'model' => $this->model,
             'max_tokens' => $this->maxTokens,
             'system' => $this->systemPrompt(),
@@ -51,15 +69,7 @@ final class ClaudeMatcher
                 'role' => 'user',
                 'content' => $this->userPrompt($filter, $post),
             ]],
-        ]);
-
-        if ($response->failed()) {
-            throw new MatcherException(
-                'Anthropic API вернул ошибку '.$response->status().': '.$response->body()
-            );
-        }
-
-        return $this->parse($response->json());
+        ];
     }
 
     private function request(): PendingRequest
@@ -75,13 +85,13 @@ final class ClaudeMatcher
     }
 
     /**
-     * Достаёт решение из tool_use-блока ответа
+     * Достаёт решение из tool_use-блока ответа (message из real-time или Batch)
      *
      * @param  array<string, mixed>|null  $payload
      *
      * @throws MatcherException
      */
-    private function parse(?array $payload): MatchDecision
+    public function parse(?array $payload): MatchDecision
     {
         $blocks = $payload['content'] ?? [];
         foreach ($blocks as $block) {

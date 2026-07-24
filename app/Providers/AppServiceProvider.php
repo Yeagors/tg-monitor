@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Services\Matching\ClaudeMatcher;
+use App\Services\Matching\MatchBatchClient;
 use App\Services\Payments\PaymentGatewayManager;
 use App\Services\Telegram\TelegramNotifier;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -29,6 +30,16 @@ class AppServiceProvider extends ServiceProvider
                 model: (string) config('services.anthropic.model', 'claude-haiku-4-5-20251001'),
                 version: (string) config('services.anthropic.version', '2023-06-01'),
                 maxTokens: (int) config('services.anthropic.max_tokens', 512),
+                timeout: (int) config('services.anthropic.timeout', 30),
+            );
+        });
+
+        $this->app->singleton(MatchBatchClient::class, function ($app): MatchBatchClient {
+            return new MatchBatchClient(
+                http: $app->make(HttpFactory::class),
+                apiKey: (string) config('services.anthropic.key', ''),
+                baseUrl: (string) config('services.anthropic.base_url', 'https://api.anthropic.com'),
+                version: (string) config('services.anthropic.version', '2023-06-01'),
                 timeout: (int) config('services.anthropic.timeout', 30),
             );
         });

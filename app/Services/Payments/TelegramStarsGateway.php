@@ -43,7 +43,7 @@ final class TelegramStarsGateway implements PaymentGateway
     public function init(PaymentRequest $request): void
     {
         $plan = $request->plan;
-        $stars = (int) ($plan?->stars_price ?? 0);
+        $stars = (int) ($plan?->starsFor($request->period ?? 'monthly') ?? 0);
         if ($stars <= 0) {
             throw new PaymentGatewayException('У тарифа не задана цена в Telegram Stars (stars_price).');
         }
